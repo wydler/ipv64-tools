@@ -1,0 +1,114 @@
+---
+name: PowerShell validation
+
+"on":
+  push:
+    paths:
+      - "Skripte/**/*.ps1"
+      - ".github/workflows/powershell-validation.yml"
+  pull_request:
+    paths:
+      - "Skripte/**/*.ps1"
+      - ".github/workflows/powershell-validation.yml"
+  workflow_dispatch:
+
+
+permissions:
+  contents: read
+
+
+jobs:
+  validate:
+    name: Validate PowerShell ${{ matrix.version }}
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - version: "5.1"
+            shell: powershell
+          - version: "7"
+            shell: pwsh
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install PSScriptAnalyzer
+        shell: ${{ matrix.shell }}
+        run: |
+          [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+          Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
+          Install-Module PSScriptAnalyzer -Scope CurrentUser -Force
+
+      - name: Validate PowerShell syntax
+        shell: ${{ matrix.shell }}
+        run: |
+          $files = @(Get-ChildItem -Path "Skripte" -Filter "*.ps1" -Recurse -File)
+          $failed = $false
+
+          foreach ($file in $files) {
+              $tokens = $null
+              $parseErrors = $null
+              [System.Management.Automation.Language.Parser]::ParseFile(
+                  $file.FullName,
+                  [ref]$tokens,
+                  [ref]$parseErrors
+              ) | Out-Null
+
+              if ($parseErrors.Count -gt 0) {
+                  $failed = $true
+                  foreach ($parseError in $parseErrors) {
+                      Write-Error "$($file.FullName):$($parseError.Extent.StartLineNumber): $($parseError.Message)" -ErrorAction Continue
+                  }
+              }
+          }
+
+          if ($failed) {
+              throw "PowerShell syntax validation failed."
+          }
+
+          Write-Host "Validated syntax for $($files.Count) PowerShell script(s)."
+
+      - name: Run PSScriptAnalyzer
+        shell: ${{ matrix.shell }}
+        run: |
+          $analyzerResults = Invoke-ScriptAnalyzer `
+              -Path "Skripte" `
+              -Recurse `
+              -IncludeDefaultRules
+
+          $failures = @($analyzerResults |
+              Where-Object { $_.Severity -in @("Error", "Warning") })
+
+          if ($failures.Count -gt 0) {
+              $failures |
+                  Format-Table RuleName, Severity, ScriptName, Line, Message -AutoSize
+
+              throw "PSScriptAnalyzer found $($failures.Count) error(s) or warning(s)."
+          }
+
+          Write-Host "PSScriptAnalyzer completed without errors or warnings."
+
+      - name: Run Pester tests
+        shell: ${{ matrix.shell }}
+        run: |
+          $testFiles = @(Get-ChildItem -Path "." -Filter "*.Tests.ps1" -Recurse -File)
+
+          if ($testFiles.Count -eq 0) {
+              Write-Host "No Pester tests found; skipping Pester."
+              exit 0
+          }
+
+          if (-not (Get-Module -ListAvailable -Name Pester | Where-Object { $_.Version -ge [version]"5.0.0" })) {
+              [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+              Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
+              Install-Module Pester -MinimumVersion "5.0.0" -Scope CurrentUser -Force -SkipPublisherCheck
+          }
+
+          Import-Module Pester -MinimumVersion "5.0.0"
+          $configuration = New-PesterConfiguration
+          $configuration.Run.Path = @($testFiles.FullName)
+          $configuration.Run.Exit = $true
+          $configuration.Output.Verbosity = "Detailed"
+          Invoke-Pester -Configuration $configuration
