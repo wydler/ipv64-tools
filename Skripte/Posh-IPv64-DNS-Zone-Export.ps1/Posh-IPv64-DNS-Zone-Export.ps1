@@ -46,11 +46,12 @@
 #>
 
 [CmdletBinding()]
+[System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '', Justification = 'Das Skript zeigt den Exportfortschritt interaktiv an.')]
 param(
     # Pflichtparameter fuer die ausschliessliche Bereitstellung des API-Keys.
-    # Leere Werte und Werte nur aus Leerzeichen werden bereits durch die Validierung abgewiesen.
+    # Leere Werte werden durch die Validierung abgewiesen; Leerzeichen werden spaeter geprueft.
     [Parameter(Mandatory)]
-    [ValidateNotNullOrWhiteSpace()]
+    [ValidateNotNullOrEmpty()]
     [string]$ApiKey,
 
     # Basisadresse der IPv64.net API ohne Domain- oder Record-Endpunkt.
@@ -187,9 +188,8 @@ function ConvertTo-BindTxtContent {
 
 # Der API-Key darf nicht dauerhaft im Skript gespeichert werden.
 # Der ApiKey-Parameter ist Pflichtparameter und wird bereits durch
-# ValidateNotNullOrWhiteSpace auf einen nicht-leeren Wert geprueft.
-# Diese zusätzliche Prüfung dient als Schutz gegen veränderte Aufrufpfade
-# und stellt sicher, dass kein API-Aufruf ohne gueltigen Parameter erfolgt.
+# ValidateNotNullOrEmpty auf einen nicht-leeren Wert geprueft.
+# Diese Pruefung weist zusaetzlich Werte ab, die nur aus Leerzeichen bestehen.
 if ([string]::IsNullOrWhiteSpace($ApiKey)) {
     throw "Der Pflichtparameter ApiKey fehlt oder ist leer."
 }
