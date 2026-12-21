@@ -84,7 +84,7 @@ jobs:
 
           if ($failures.Count -gt 0) {
               $failures |
-                  Format-Table RuleName, Severity, ScriptName, Line, Message -AutoSize
+                  Format-List RuleName, Severity, ScriptName, Line, Message
 
               throw "PSScriptAnalyzer found $($failures.Count) error(s) or warning(s)."
           }
