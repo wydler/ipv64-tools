@@ -30,19 +30,21 @@ jobs:
           - version: "7"
             shell: pwsh
 
+    defaults:
+      run:
+        shell: ${{ matrix.shell }}
+
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install PSScriptAnalyzer
-        shell: ${{ matrix.shell }}
         run: |
           [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
           Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
           Install-Module PSScriptAnalyzer -Scope CurrentUser -Force
 
       - name: Validate PowerShell syntax
-        shell: ${{ matrix.shell }}
         run: |
           $files = @(Get-ChildItem -Path "Skripte" -Filter "*.ps1" -Recurse -File)
           $failed = $false
@@ -71,7 +73,6 @@ jobs:
           Write-Host "Validated syntax for $($files.Count) PowerShell script(s)."
 
       - name: Run PSScriptAnalyzer
-        shell: ${{ matrix.shell }}
         run: |
           $analyzerResults = Invoke-ScriptAnalyzer `
               -Path "Skripte" `
@@ -91,7 +92,6 @@ jobs:
           Write-Host "PSScriptAnalyzer completed without errors or warnings."
 
       - name: Run Pester tests
-        shell: ${{ matrix.shell }}
         run: |
           $testFiles = @(Get-ChildItem -Path "." -Filter "*.Tests.ps1" -Recurse -File)
 
