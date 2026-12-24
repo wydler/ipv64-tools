@@ -7,12 +7,15 @@
     Jeder Export wird in einem eigenen timestampbezogenen Unterverzeichnis gespeichert.
     Nicht unterstuetzte Record-Typen werden mit einem Hinweis uebergangen.
 
-    Der API-Key muss ausschliesslich ueber den Parameter ApiKey uebergeben werden.
-    Eine Umgebungsvariable wird von diesem Skript nicht ausgewertet.
+    Der API-Key wird standardmaessig aus ipv64-api-key.txt neben dem Skript gelesen.
+    Alternativ kann er ueber den Parameter ApiKey uebergeben werden.
 
 .PARAMETER ApiKey
     API-Key fuer die Bearer-Authentifizierung bei IPv64.net.
-    Pflichtparameter; darf nicht leer oder nur aus Leerzeichen bestehen.
+    Optional; ueberschreibt den Wert aus ApiKeyFile.
+
+.PARAMETER ApiKeyFile
+    Datei mit dem API-Key. Standardwert: ipv64-api-key.txt neben dem Skript.
 
 .PARAMETER ApiBase
     Basisadresse der IPv64.net API.
@@ -31,9 +34,9 @@
     Standardwert: hostmaster
 
 .EXAMPLE
-    .\Posh-IPv64-DNS-Zone-Export.ps1 -ApiKey "API-KEY"
+    .\Posh-IPv64-DNS-Zone-Export.ps1
 
-    Verwendet den angegebenen API-Key und speichert den Export unter IPv64-Backup.
+    Liest den API-Key aus ipv64-api-key.txt neben dem Skript.
 
 .EXAMPLE
     .\Posh-IPv64-DNS-Zone-Export.ps1 -ApiKey "API-KEY" -BackupRoot "C:\DNS-Backup"
@@ -48,11 +51,11 @@
 [CmdletBinding()]
 [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '', Justification = 'Das Skript zeigt den Exportfortschritt interaktiv an.')]
 param(
-    # Pflichtparameter fuer die ausschliessliche Bereitstellung des API-Keys.
-    # Leere Werte werden durch die Validierung abgewiesen; Leerzeichen werden spaeter geprueft.
-    [Parameter(Mandatory)]
-    [ValidateNotNullOrEmpty()]
+    # Optionaler API-Key; wenn nicht angegeben, wird ApiKeyFile verwendet.
     [string]$ApiKey,
+
+    # Lokale Datei mit dem API-Key. Standardmaessig liegt sie neben dem Skript.
+    [string]$ApiKeyFile = (Join-Path $PSScriptRoot "ipv64-api-key.txt"),
 
     # Basisadresse der IPv64.net API ohne Domain- oder Record-Endpunkt.
     [string]$ApiBase = "https://ipv64.net/api/v2",
@@ -186,12 +189,22 @@ function ConvertTo-BindTxtContent {
     return '"' + $Text + '"'
 }
 
-# Der API-Key darf nicht dauerhaft im Skript gespeichert werden.
-# Der ApiKey-Parameter ist Pflichtparameter und wird bereits durch
-# ValidateNotNullOrEmpty auf einen nicht-leeren Wert geprueft.
-# Diese Pruefung weist zusaetzlich Werte ab, die nur aus Leerzeichen bestehen.
+# Wenn kein Parameterwert angegeben wurde, wird der API-Key aus der lokalen Datei gelesen.
+if (-not $PSBoundParameters.ContainsKey("ApiKey")) {
+    if (-not (Test-Path -LiteralPath $ApiKeyFile -PathType Leaf)) {
+        throw "API-Key fehlt. Gib -ApiKey an oder lege den Key in '$ApiKeyFile' ab."
+    }
+
+    $ApiKey = Get-Content -LiteralPath $ApiKeyFile -Raw
+}
+
+# Leere Dateien und Werte, die nur aus Leerzeichen bestehen, werden abgewiesen.
 if ([string]::IsNullOrWhiteSpace($ApiKey)) {
-    throw "Der Pflichtparameter ApiKey fehlt oder ist leer."
+    if ($PSBoundParameters.ContainsKey("ApiKey")) {
+        throw "Der Parameter ApiKey darf nicht leer oder nur aus Leerzeichen bestehen."
+    }
+
+    throw "Der API-Key in '$ApiKeyFile' ist leer."
 }
 
 $ApiKey = $ApiKey.Trim()
