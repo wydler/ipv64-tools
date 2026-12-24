@@ -37,4 +37,20 @@ Describe 'IPv64 DNS-Zonenexport' {
         { & $script:ExportScript -ApiKey '   ' -BackupRoot $TestDrive } | Should -Throw
         Should -Invoke Invoke-RestMethod -Times 0 -Exactly
     }
+
+    It 'liest den API-Key aus der angegebenen Datei' {
+        $keyFile = Join-Path $TestDrive 'api-key.txt'
+        Set-Content -Path $keyFile -Value 'file-key' -NoNewline
+
+        & $script:ExportScript -ApiKeyFile $keyFile -BackupRoot $TestDrive
+
+        Should -Invoke Invoke-RestMethod -Times 1 -Exactly
+    }
+
+    It 'bricht bei fehlender API-Key-Datei vor dem API-Aufruf ab' {
+        $keyFile = Join-Path $TestDrive 'missing-api-key.txt'
+
+        { & $script:ExportScript -ApiKeyFile $keyFile -BackupRoot $TestDrive } | Should -Throw
+        Should -Invoke Invoke-RestMethod -Times 0 -Exactly
+    }
 }
