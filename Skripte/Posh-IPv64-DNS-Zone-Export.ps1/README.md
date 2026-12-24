@@ -10,17 +10,18 @@ Dieses PowerShell-Skript exportiert alle DNS-Domains eines IPv64.net-Kontos als 
 
 ## Skript ausfuehren
 
-Von der Skriptkonsole oder PowerShell aus:
+Lege den API-Key einmalig als Text in `ipv64-api-key.txt` im selben Verzeichnis wie das Skript. Diese Datei wird nicht ins Repository aufgenommen. Anschliessend kannst du das Skript ohne Key-Parameter starten:
 
 ```powershell
-.\Posh-IPv64-DNS-Zone-Export.ps1 -ApiKey "DEIN-API-KEY"
+.\Posh-IPv64-DNS-Zone-Export.ps1
 ```
+
+Alternativ kannst du weiterhin den Parameter `-ApiKey` verwenden oder mit `-ApiKeyFile` einen anderen Dateipfad angeben.
 
 Mit einem eigenen Zielverzeichnis:
 
 ```powershell
 .\Posh-IPv64-DNS-Zone-Export.ps1 `
-  -ApiKey "DEIN-API-KEY" `
   -BackupRoot "C:\DNS-Backup"
 ```
 
@@ -28,7 +29,6 @@ Mit eigener SOA-Konfiguration:
 
 ```powershell
 .\Posh-IPv64-DNS-Zone-Export.ps1 `
-  -ApiKey "DEIN-API-KEY" `
   -PrimaryNameserver "ns1.example.de" `
   -HostmasterName "hostmaster.example.de"
 ```
@@ -37,13 +37,14 @@ Mit eigener SOA-Konfiguration:
 
 | Parameter | Pflicht | Standardwert | Beschreibung |
 |---|---:|---|---|
-| `ApiKey` | Ja | - | API-Key fuer die Bearer-Authentifizierung |
+| `ApiKey` | Nein | Wert aus `ApiKeyFile` | API-Key fuer die Bearer-Authentifizierung; ueberschreibt die Datei |
+| `ApiKeyFile` | Nein | `ipv64-api-key.txt` neben dem Skript | Datei mit dem API-Key |
 | `ApiBase` | Nein | `https://ipv64.net/api/v2` | Basisadresse der IPv64.net API |
 | `BackupRoot` | Nein | `.\IPv64-Backup` | Zielverzeichnis fuer alle Exporte |
 | `PrimaryNameserver` | Nein | `ns1.ipv64.net` | Primaerer Nameserver im Platzhalter-SOA |
 | `HostmasterName` | Nein | `hostmaster` | Hostmaster-Name im Platzhalter-SOA |
 
-Der API-Key wird nicht in einer Umgebungsvariable oder Datei gespeichert und muss bei jedem Aufruf als Parameter uebergeben werden.
+Die lokale Key-Datei ist in `.gitignore` eingetragen. Achte darauf, sie nicht manuell zu committen oder weiterzugeben.
 
 ## Ausgabe
 
